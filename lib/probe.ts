@@ -72,7 +72,11 @@ async function probeSse(ctx: CaptureContext): Promise<void> {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
+      // Normalize CRLF → LF first: claude.ai separates SSE events with
+      // \r\n\r\n, so splitting on \n\n alone collapses the whole stream into
+      // one unparseable block (only the final event survives).
       buffer += decoder.decode(value, { stream: true });
+      buffer = buffer.replace(/\r\n/g, '\n');
       // SSE events are separated by a blank line.
       let sep: number;
       while ((sep = buffer.indexOf('\n\n')) !== -1) {
@@ -87,7 +91,9 @@ async function probeSse(ctx: CaptureContext): Promise<void> {
     reader.releaseLock();
   }
 
+  const totalEvents = [...eventCounts.values()].reduce((a, b) => a + b, 0);
   console.groupCollapsed(`[TokenBurn][probe] SSE summary — ${ctx.method} ${shortUrl(ctx.url)}`);
+  console.log(`events parsed: ${totalEvents} across ${eventCounts.size} type(s)`);
   console.log('event counts:', Object.fromEntries(eventCounts));
   if (signals.length) {
     console.log('%cusage/token-like fields found:', 'color:#ff7a18;font-weight:bold');
@@ -174,9 +180,13 @@ function findSignals(
   return out;
 }
 
+// Signals are keys like usage/token/model/stop_reason — never conversation
+// content — so we allow longer strings here to capture model ids in full.
+const SIGNAL_STR_MAX = 64;
+
 function summarizeValue(v: unknown): unknown {
   if (typeof v === 'number' || typeof v === 'boolean' || v === null) return v;
-  if (typeof v === 'string') return v.length <= REDACT_OVER ? v : `<str:${v.length}>`;
+  if (typeof v === 'string') return v.length <= SIGNAL_STR_MAX ? v : `<str:${v.length}>`;
   if (Array.isArray(v)) return `array(${v.length})`;
   if (typeof v === 'object') return `object{${Object.keys(v as object).join(',')}}`;
   return typeof v;
