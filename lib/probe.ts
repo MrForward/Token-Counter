@@ -44,6 +44,7 @@ async function probeSse(ctx: CaptureContext): Promise<void> {
   const eventCounts = new Map<string, number>();
   const seenSkeletons = new Set<string>();
   const signals: Array<{ event: string; path: string; value: unknown }> = [];
+  let rawHead = ''; // un-normalized head of the stream, for delimiter diagnosis
 
   const handleBlock = (block: string) => {
     const { event, data } = parseSseBlock(block);
@@ -72,10 +73,10 @@ async function probeSse(ctx: CaptureContext): Promise<void> {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      // Normalize CRLF → LF first: claude.ai separates SSE events with
-      // \r\n\r\n, so splitting on \n\n alone collapses the whole stream into
-      // one unparseable block (only the final event survives).
-      buffer += decoder.decode(value, { stream: true });
+      const chunk = decoder.decode(value, { stream: true });
+      if (rawHead.length < 2000) rawHead += chunk;
+      // Normalize CRLF → LF so the blank-line split is delimiter-agnostic.
+      buffer += chunk;
       buffer = buffer.replace(/\r\n/g, '\n');
       // SSE events are separated by a blank line.
       let sep: number;
@@ -92,9 +93,19 @@ async function probeSse(ctx: CaptureContext): Promise<void> {
   }
 
   const totalEvents = [...eventCounts.values()].reduce((a, b) => a + b, 0);
-  console.groupCollapsed(`[TokenBurn][probe] SSE summary — ${ctx.method} ${shortUrl(ctx.url)}`);
+  console.groupCollapsed(`[TokenBurn][probe] SSE summary [build B3] — ${ctx.method} ${shortUrl(ctx.url)}`);
   console.log(`events parsed: ${totalEvents} across ${eventCounts.size} type(s)`);
   console.log('event counts:', Object.fromEntries(eventCounts));
+  // If we parsed too few events, our delimiter assumption is wrong — dump the
+  // raw framing (conversation text redacted, CR/LF made visible) so we can see
+  // exactly how claude.ai separates events.
+  if (totalEvents < 2 && rawHead) {
+    console.log(
+      '%c[diagnostic] too few events parsed — raw stream framing follows (text redacted):',
+      'color:#ff5555;font-weight:bold',
+    );
+    console.log(visibleFraming(redactContent(rawHead)));
+  }
   if (signals.length) {
     console.log('%cusage/token-like fields found:', 'color:#ff7a18;font-weight:bold');
     console.table(signals);
@@ -190,6 +201,19 @@ function summarizeValue(v: unknown): unknown {
   if (Array.isArray(v)) return `array(${v.length})`;
   if (typeof v === 'object') return `object{${Object.keys(v as object).join(',')}}`;
   return typeof v;
+}
+
+/** Mask the values of content-bearing JSON fields, preserving structure. */
+function redactContent(raw: string): string {
+  return raw.replace(
+    /("(?:text|completion|content|thinking|input|prompt)"\s*:\s*")((?:\\.|[^"\\])*)(")/g,
+    (_m, pre: string, body: string, post: string) => `${pre}<redacted:${body.length}>${post}`,
+  );
+}
+
+/** Render CR/LF as visible markers so SSE event delimiters are obvious. */
+function visibleFraming(raw: string): string {
+  return raw.replace(/\r/g, '⟨CR⟩').replace(/\n/g, '⟨LF⟩\n');
 }
 
 function shortUrl(url: string): string {
