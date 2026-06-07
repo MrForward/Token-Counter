@@ -37,6 +37,18 @@ export async function probe(ctx: CaptureContext): Promise<void> {
 }
 
 async function probeSse(ctx: CaptureContext): Promise<void> {
+  // Spike 0 resolved to ESTIMATE capture, so we now also need the request shape
+  // to locate the user's prompt for input-token estimation. Log its skeleton
+  // (string values >24 chars redacted to <str:LEN>, so a long prompt never
+  // appears verbatim; a short one like "hello" reveals which field holds it).
+  if (ctx.requestBody) {
+    try {
+      console.log('[TokenBurn][probe] request body shape:', skeleton(JSON.parse(ctx.requestBody)));
+    } catch {
+      console.log('[TokenBurn][probe] request body (non-JSON), length:', ctx.requestBody.length);
+    }
+  }
+
   const reader = ctx.stream!.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -93,7 +105,7 @@ async function probeSse(ctx: CaptureContext): Promise<void> {
   }
 
   const totalEvents = [...eventCounts.values()].reduce((a, b) => a + b, 0);
-  console.groupCollapsed(`[TokenBurn][probe] SSE summary [build B3] — ${ctx.method} ${shortUrl(ctx.url)}`);
+  console.groupCollapsed(`[TokenBurn][probe] SSE summary [build B4] — ${ctx.method} ${shortUrl(ctx.url)}`);
   console.log(`events parsed: ${totalEvents} across ${eventCounts.size} type(s)`);
   console.log('event counts:', Object.fromEntries(eventCounts));
   // If we parsed too few events, our delimiter assumption is wrong — dump the

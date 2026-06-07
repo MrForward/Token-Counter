@@ -15,7 +15,7 @@ export default defineContentScript({
   runAt: 'document_start',
   main() {
     console.log(
-      '%c[TokenBurn] interceptor active [build B3] — Task 0 probe. Send a message on claude.ai and watch this console.',
+      '%c[TokenBurn] interceptor active [build B4] — Task 0 probe. Send a message on claude.ai and watch this console.',
       'color:#ff7a18;font-weight:bold',
     );
     installNetworkInterceptor((ctx) => {
