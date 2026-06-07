@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TokenBurn</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <span class="flame">🔥</span>
+      <h1>TokenBurn</h1>
+    </header>
+
+    <main id="content">
+      <div id="loading" class="muted">Loading…</div>
+
+      <section id="stats" hidden>
+        <div class="grid">
+          <div class="stat">
+            <div class="value" id="lifetime">0</div>
+            <div class="label">lifetime tokens</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="streak">0</div>
+            <div class="label">day streak</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="today">0</div>
+            <div class="label">today</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="requests">0</div>
+            <div class="label">messages</div>
+          </div>
+        </div>
+
+        <div class="split">
+          <span id="split-in">in 0</span>
+          <span id="split-out">out 0</span>
+          <span id="source" class="badge">estimate</span>
+        </div>
+      </section>
+
+      <p id="empty" class="muted" hidden>
+        No usage captured yet. Send a message on
+        <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a> and reopen this.
+      </p>
+    </main>
+
+    <footer class="muted">
+      Counts reflect usage observed in your browser and may not equal billed or
+      internal tokens.
+    </footer>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

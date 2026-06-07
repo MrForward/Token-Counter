@@ -8,14 +8,35 @@ Phase 1: single-player, Claude only, zero backend. See `TokenBurn-PRD.md`
 (product) and `TokenBurn-ESOD.md` (engineering) for the full specs, and
 `CLAUDE.md` for the build contract.
 
-## Status: Task 0 — the interception probe
+## Status: Step 1 — the capture pipeline (done; verifiable)
 
-This is the gating spike (ESOD Spike 0 / §4.3). Before the real Claude adapter
-can be written, we need to know whether claude.ai's consumer completion stream
-returns **token integers** (→ `native` capture) or **not** (→ `estimate`
-capture). This build wraps the page's `fetch`/XHR in the MAIN world, clones each
-response stream without touching what the page receives, and logs the raw SSE
-structure to the page console.
+**Spike 0 result (ESOD §4.3):** claude.ai's consumer completion stream
+(`POST .../chat_conversations/<id>/completion`) parses as clean SSE but carries
+**no `usage`/token integers** — only `message.model`, `stop_reason`, and a
+`message_limit` object. So TokenBurn uses **`estimate`** capture: it tokenizes
+the observed prompt (`request.prompt`) and the assistant's visible answer text
+(`content_block_delta` `text_delta`), excluding extended-thinking by design
+(ESOD §4.4). Model is captured natively (e.g. `claude-opus-4-6`).
+
+The pipeline now runs end to end:
+
+```
+fetch/XHR (MAIN world)
+  → interceptor (clone stream, page untouched)   lib/interceptor.ts
+  → dispatch → Claude adapter (estimate)         lib/dispatch.ts, lib/providers/claude.ts
+  → normalizer (UsageEvent)                       lib/normalize.ts
+  → window.postMessage → relay (isolated)         entrypoints/relay.content.ts
+  → background aggregator (fold on write)         entrypoints/background.ts, lib/aggregator.ts
+  → chrome.storage.local (daily buckets + meta)   lib/store.ts
+  → popup (lifetime, streak, today)               entrypoints/popup/
+```
+
+Adapter/normalizer/aggregator/store/popup are all provider-agnostic; the only
+Claude-specific file is `lib/providers/claude.ts` (ESOD §6). The discovery probe
+(`lib/probe.ts`) is retired but kept as a tool for bringing up future providers.
+
+Next: build-order step 2 — heatmap renderer + dashboard + PNG export at
+1584×396 and 1500×500. Phase 1 ships there.
 
 ## Develop
 
@@ -32,28 +53,18 @@ npm run compile    # type-check only
 2. Chrome → `chrome://extensions` → enable **Developer mode**
 3. **Load unpacked** → select `.output/chrome-mv3`
 
-## How to run Task 0 and what to report back
+## Verify capture works
 
-1. Load the extension (above).
-2. Open <https://claude.ai>, open DevTools → **Console** (the page console, not
-   the service worker).
-3. You should see: `[TokenBurn] interceptor active — Task 0 probe.`
-4. Send **one** message in a chat.
-5. Watch the console. For the completion stream you'll get:
-   - `event "<name>" shape: {...}` — the skeleton of each SSE event type
-     (string values are redacted to `<str:LEN>`; no conversation text is logged).
-   - A collapsed **SSE summary** group with `event counts` and, if present, a
-     table of **usage/token-like fields** and their values.
-
-**Report back:**
-- The list of event names (the `event counts` object).
-- Whether a usage/token table appeared, and if so the field paths + values
-  (e.g. `message_start … usage.input_tokens = 14`).
-- If it says *"No usage/token fields seen → likely ESTIMATE capture"*, report
-  that too.
-
-That single result decides `native` vs `estimate` and unblocks build-order
-step 1 (Claude adapter → normalizer → aggregator → local store).
+1. Load the extension (above), then **reload** it on `chrome://extensions` after
+   any rebuild.
+2. Open <https://claude.ai> and **hard-refresh** (`Cmd/Ctrl + Shift + R`).
+3. (Optional) In the page DevTools Console you'll see
+   `[TokenBurn] capturing token usage…` and, after each reply, a
+   `[TokenBurn] captured <model>: in≈N out≈M (estimate)` line.
+4. Send a message or two.
+5. Click the **TokenBurn toolbar icon** — the popup shows lifetime tokens,
+   current streak, today's total, and message count, with the honest
+   "observed in your browser" caveat.
 
 ## Privacy
 

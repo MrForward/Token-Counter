@@ -1,7 +1,18 @@
-// Service worker. Intentionally inert during Task 0 — the probe logs directly
-// in the page's MAIN world, so nothing is relayed here yet. In build-order step
-// 1 this becomes the aggregation-on-write sink (MV3 workers are ephemeral, so
-// state is persisted per event, never held in memory — CLAUDE.md invariant 6).
+import { foldEvent } from '@/lib/aggregator';
+import { RUNTIME_USAGE, type RuntimeUsageMessage } from '@/lib/messaging';
+
+// Service worker: the aggregation-on-write sink. Ephemeral by design — it holds
+// no state, just folds each incoming event into chrome.storage.local and exits
+// (CLAUDE.md invariant 6).
 export default defineBackground(() => {
-  console.log('[TokenBurn] background ready');
+  chrome.runtime.onMessage.addListener((message: RuntimeUsageMessage, _sender, sendResponse) => {
+    if (message?.type !== RUNTIME_USAGE || !message.event) return false;
+    foldEvent(message.event)
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => {
+        console.error('[TokenBurn] aggregate error', err);
+        sendResponse({ ok: false });
+      });
+    return true; // keep the channel open for the async response
+  });
 });
