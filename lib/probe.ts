@@ -19,9 +19,6 @@ import type { CaptureContext } from './types';
 /** Keys worth surfacing verbatim while hunting for usage data. */
 const SIGNAL_KEY = /token|usage|stop_reason|model|count|billing|credit|quota/i;
 
-/** String values longer than this are redacted in skeletons (privacy + noise). */
-const REDACT_OVER = 24;
-
 export async function probe(ctx: CaptureContext): Promise<void> {
   const ct = ctx.contentType ?? '';
   const isSse = ct.includes('event-stream');
@@ -39,8 +36,7 @@ export async function probe(ctx: CaptureContext): Promise<void> {
 async function probeSse(ctx: CaptureContext): Promise<void> {
   // Spike 0 resolved to ESTIMATE capture, so we now also need the request shape
   // to locate the user's prompt for input-token estimation. Log its skeleton
-  // (string values >24 chars redacted to <str:LEN>, so a long prompt never
-  // appears verbatim; a short one like "hello" reveals which field holds it).
+  // (all string values are redacted to <str:LEN>; no prompt text is logged).
   if (ctx.requestBody) {
     try {
       console.log('[TokenBurn][probe] request body shape:', skeleton(JSON.parse(ctx.requestBody)));
@@ -167,7 +163,7 @@ function parseSseBlock(block: string): { event: string; data: string | null } {
 function skeleton(value: unknown, depth = 0): unknown {
   if (depth > 4) return '…';
   if (typeof value === 'string') {
-    return value.length <= REDACT_OVER ? value : `<str:${value.length}>`;
+    return `<str:${value.length}>`;
   }
   if (typeof value === 'number' || typeof value === 'boolean' || value === null) {
     return value;
@@ -196,20 +192,22 @@ function findSignals(
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     const here = path ? `${path}.${k}` : k;
     if (SIGNAL_KEY.test(k)) {
-      out.push({ path: here, value: summarizeValue(v) });
+      out.push({ path: here, value: summarizeValue(k, v) });
     }
     if (v && typeof v === 'object') findSignals(v, here, out);
   }
   return out;
 }
 
-// Signals are keys like usage/token/model/stop_reason — never conversation
-// content — so we allow longer strings here to capture model ids in full.
+// Only known-safe metadata strings are surfaced; every other string is redacted.
 const SIGNAL_STR_MAX = 64;
 
-function summarizeValue(v: unknown): unknown {
+function summarizeValue(key: string, v: unknown): unknown {
   if (typeof v === 'number' || typeof v === 'boolean' || v === null) return v;
-  if (typeof v === 'string') return v.length <= SIGNAL_STR_MAX ? v : `<str:${v.length}>`;
+  if (typeof v === 'string') {
+    const safeMetadata = /^(?:model|stop_reason)$/i.test(key);
+    return safeMetadata && v.length <= SIGNAL_STR_MAX ? v : `<str:${v.length}>`;
+  }
   if (Array.isArray(v)) return `array(${v.length})`;
   if (typeof v === 'object') return `object{${Object.keys(v as object).join(',')}}`;
   return typeof v;

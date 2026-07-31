@@ -63,7 +63,7 @@ The **extension is the data pipe**; the **web app/backend is the identity engine
 
 ### 4.1 Why interception, not scraping
 
-When you chat on claude.ai, the browser streams a response from an internal completion endpoint. The network layer carries structured data — potentially including a `usage` object with token integers — that the rendered DOM never shows cleanly. Intercepting the network layer is **more stable** than DOM scraping (API response schemas change far less than obfuscated CSS class names) and **more private** (we read integers, not rendered conversation).
+When you chat on claude.ai, the browser streams a response from an internal completion endpoint. The network layer carries structured data — potentially including a `usage` object with token integers — that the rendered DOM never shows cleanly. Intercepting the network layer is **more stable** than DOM scraping (API response schemas change far less than obfuscated CSS class names) and more privacy-minimizing: estimate mode inspects only the matching completion request/response locally, discards text after tokenization, and persists aggregates only.
 
 ### 4.2 MV3 main-world injection
 
@@ -226,7 +226,7 @@ You asked specifically about where money is actually required. Here it is, hones
 - **Pseudonymous.** No email/real name required for the social layer; handle is user-chosen.
 - **Opt-in sync, default off.** Local-only users never touch the network.
 - **City is coarse + optional.** IP-derived city default, editable, with a hide option.
-- **Minimal host permissions.** Request access only to the specific provider domains, and make the "we read token counts, not your conversations" claim the headline of the install/permissions explainer — it directly counters the permission-screen friction that kills extension installs.
+- **Minimal host permissions.** Request access only to the specific provider domains. Explain that estimate mode processes matching completion text locally, discards it after tokenization, and stores aggregates only.
 
 ## 11. Extensibility map (how each future feature slots in without rework)
 

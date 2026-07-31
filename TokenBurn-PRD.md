@@ -42,7 +42,7 @@ The strategic bet is **ambient permanence over published moments.** A share card
 
 1. **Ambient over active** — the highest-value surface is the cover photo, not a feed post.
 2. **Local-first** — data lives in the user's browser; sync is opt-in and additive. This protects privacy *and* defers infra cost to only the users who opt in.
-3. **Privacy as a feature** — we read token *counts*, never content. This is a trust pitch, not a footnote.
+3. **Privacy as a feature** — estimate mode processes prompt and visible-response text locally, discards it immediately, and stores only counts plus capture metadata. This is a trust pitch, not a footnote.
 4. **Honest measurement** — partial coverage is fine; pretending it's complete is not. Every number carries an implicit "as observed" caveat, surfaced where it matters.
 5. **Pseudonymous by default** — handles like LeetCode, no real names required, user-chosen.
 

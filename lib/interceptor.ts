@@ -13,6 +13,7 @@ import type { CaptureContext } from './types';
 // avoiding needless clones of asset/binary fetches.
 
 export type Observer = (ctx: CaptureContext) => void;
+export type RequestFilter = (url: string, method: string) => boolean;
 
 const INSTALLED_FLAG = '__tokenburn_interceptor__';
 
@@ -21,16 +22,19 @@ function isInspectable(contentType: string | null): boolean {
   return contentType.includes('json') || contentType.includes('event-stream');
 }
 
-export function installNetworkInterceptor(observe: Observer): void {
+export function installNetworkInterceptor(
+  observe: Observer,
+  shouldInspect: RequestFilter = () => true,
+): void {
   const w = window as unknown as Record<string, unknown>;
   if (w[INSTALLED_FLAG]) return; // idempotent — survive double injection
   w[INSTALLED_FLAG] = true;
 
-  patchFetch(observe);
-  patchXhr(observe);
+  patchFetch(observe, shouldInspect);
+  patchXhr(observe, shouldInspect);
 }
 
-function patchFetch(observe: Observer): void {
+function patchFetch(observe: Observer, shouldInspect: RequestFilter): void {
   const original = window.fetch;
 
   window.fetch = async function (
@@ -40,13 +44,16 @@ function patchFetch(observe: Observer): void {
   ): Promise<Response> {
     const response = await original.call(this, input as RequestInfo, init);
     try {
+      const url = requestUrl(input);
+      const method = requestMethod(input, init);
+      if (!shouldInspect(url, method)) return response;
       const contentType = response.headers.get('content-type');
       if (response.body && isInspectable(contentType)) {
         // clone() before anyone reads the body; the page keeps the original.
         const clone = response.clone();
         observe({
-          url: requestUrl(input),
-          method: requestMethod(input, init),
+          url,
+          method,
           contentType,
           requestBody: typeof init?.body === 'string' ? init.body : undefined,
           stream: clone.body,
@@ -73,7 +80,7 @@ function requestMethod(input: RequestInfo | URL, init?: RequestInit): string {
 
 // XHR is secondary — claude.ai streams over fetch — but some traffic may use it.
 // We expose the final responseText (when JSON/event-stream) as a one-shot stream.
-function patchXhr(observe: Observer): void {
+function patchXhr(observe: Observer, shouldInspect: RequestFilter): void {
   const OrigXHR = window.XMLHttpRequest;
   const openOrig = OrigXHR.prototype.open;
   const sendOrig = OrigXHR.prototype.send;
@@ -99,13 +106,16 @@ function patchXhr(observe: Observer): void {
     if (typeof body === 'string') this._tbBody = body;
     this.addEventListener('load', () => {
       try {
+        const url = this._tbUrl ?? '';
+        const method = this._tbMethod ?? 'GET';
+        if (!shouldInspect(url, method)) return;
         const contentType = this.getResponseHeader('content-type');
         if (!isInspectable(contentType)) return;
         const text = this.responseType === '' || this.responseType === 'text' ? this.responseText : '';
         if (!text) return;
         observe({
-          url: this._tbUrl ?? '',
-          method: this._tbMethod ?? 'GET',
+          url,
+          method,
           contentType,
           requestBody: this._tbBody,
           stream: stringToStream(text),

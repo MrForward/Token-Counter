@@ -88,6 +88,7 @@ captured (logging, a debug view) so the human can verify each step.
 ## Conventions
 
 - Small, single-purpose files. One adapter per provider.
-- Permissions: request only the specific provider host(s). The permission
-  explainer headline is "reads token counts, not your conversations."
+- Permissions: request only the specific provider host(s). Explain plainly
+  that estimate mode processes completion text locally and stores aggregates,
+  never conversation text.
 - No telemetry, no analytics SDKs, no external calls in Phase 1.

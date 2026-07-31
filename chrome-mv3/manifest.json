@@ -1,1 +1,0 @@
-{"manifest_version":3,"name":"TokenBurn","description":"Reads token counts, not your conversations.","version":"0.1.0","permissions":["storage"],"host_permissions":["*://claude.ai/*"],"background":{"service_worker":"background.js"},"content_scripts":[{"matches":["*://claude.ai/*"],"run_at":"document_start","js":["content-scripts/interceptor.js"],"world":"MAIN"}]}
