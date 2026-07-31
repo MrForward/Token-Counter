@@ -59,8 +59,9 @@ npm run compile    # type-check only
 1. Load the extension (above), then **reload** it on `chrome://extensions` after
    any rebuild.
 2. Open <https://claude.ai> and **hard-refresh** (`Cmd/Ctrl + Shift + R`).
-3. (Optional) In the page DevTools Console you'll see
-   `[TokenBurn] capturing token usage…` and, after each reply, a
+3. (Optional) For diagnostic logging, use `npm run dev` instead of the
+   production build. The page DevTools Console will show a local-estimation
+   notice and, after each reply, a
    `[TokenBurn] captured <model>: in≈N out≈M (estimate)` line.
 4. Send a message or two.
 5. Click the **TokenBurn toolbar icon** — the popup shows lifetime tokens,
