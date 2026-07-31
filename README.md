@@ -1,8 +1,9 @@
 # TokenBurn
 
-Passively captures AI token usage from claude.ai network traffic and (soon)
-renders it as a fire-themed contribution heatmap, exportable as a LinkedIn/X
-cover photo. **Reads token counts, not your conversations.**
+Estimates AI token usage from claude.ai network traffic and (soon) renders it
+as a fire-themed contribution heatmap, exportable as a LinkedIn/X cover photo.
+Conversation text is processed locally in memory only long enough to estimate
+tokens; the extension stores counts and metadata, never conversation text.
 
 Phase 1: single-player, Claude only, zero backend. See `TokenBurn-PRD.md`
 (product) and `TokenBurn-ESOD.md` (engineering) for the full specs, and
@@ -68,7 +69,9 @@ npm run compile    # type-check only
 
 ## Privacy
 
-No prompt or response text is ever stored or transmitted. In the probe, stream
-text is parsed only to discover structure, with string values redacted by
-length before logging, and discarded immediately. Capture is from the network
-layer, never the DOM. Host access is limited to `claude.ai`.
+No prompt or response text is stored or transmitted. The active capture path
+observes prompt and visible-response text locally in memory to estimate token
+counts, then discards that text. Only counts, model, date, and capture metadata
+are saved in `chrome.storage.local`. The retired probe redacts string values by
+length before logging. Capture is from the network layer, never the DOM, and
+host access is limited to `claude.ai`.

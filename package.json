@@ -1,6 +1,6 @@
 {
   "name": "tokenburn",
-  "description": "Passively captures AI token usage and renders it as a fire-themed contribution heatmap. Reads token counts, not your conversations.",
+  "description": "Estimates AI token usage locally from observed Claude.ai traffic and stores counts, not conversation text.",
   "private": true,
   "version": "0.1.0",
   "type": "module",
